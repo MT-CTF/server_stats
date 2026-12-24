@@ -1,5 +1,5 @@
 # server_stats
 
-If the file `/tmp/ctf_out` exists this mod will write some basic server data to it (in json format) like the current map/match, players online, etc
+Writes basic server data (current map/match, players online, etc) as JSON to `<world>/tmp/ctf_stats.json` whenever it changes. The `tmp` folder must already exist.
 
-`/tmp/ctf_out` is created and read from by CTF's website app, using mkfifo
+CTF's website app polls that file. It is replaced atomically, so it can be read at any time.

@@ -1,7 +1,9 @@
-local OUTFILE = core.get_worldpath() .. "tmp/ctf_out"
+local OUTDIR = core.get_worldpath() .. "/tmp"
+local OUTFILE = OUTDIR .. "/ctf_stats.json"
+local TMPFILE = OUTFILE .. ".tmp"
 
-if not core.path_exists(OUTFILE) then
-	core.log("error", "[server_stats] Can't find path " .. OUTFILE)
+if not core.path_exists(OUTDIR) then
+	core.log("error", "[server_stats] Can't find path " .. OUTDIR)
 end
 
 local cache = {}
@@ -16,26 +18,22 @@ local function get_player_list()
 	return player_names, #player_names
 end
 
+-- A regular file, not a FIFO: the server must never wait on the website.
+-- The rename swaps the file in one go, so readers never see partial JSON.
 local function update(data)
-	if core.path_exists(OUTFILE) then
-		core.log("action", "[server_stats] Writing to ctf_out pipe...")
+	if not core.path_exists(OUTDIR) then return end
 
-		local json = core.write_json(data)
+	local json = core.write_json(data)
+	core.log("action", "[server_stats] Writing data: " .. json)
 
+	local file, err = io.open(TMPFILE, "w")
+	local ok = file
+	if ok then ok, err = file:write(json) end
+	if ok then ok, err = file:close() end
+	if ok then ok, err = os.rename(TMPFILE, OUTFILE) end
 
-		local pipe, errmsg = io.open(OUTFILE, "w")
-
-		if not pipe then
-			core.log("error", "[server_stats:io.open("..OUTFILE..")] " .. dump(errmsg))
-			return
-		end
-
-		core.log("action", "[server_stats] Writing data: " .. json)
-		pipe:write(json)
-		pipe:flush()
-		pipe:close()
-
-		core.log("action", "[server_stats] Write finished")
+	if not ok then
+		core.log("error", "[server_stats] Writing " .. OUTFILE .. " failed: " .. tostring(err))
 	end
 end
 
